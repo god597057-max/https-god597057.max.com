@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Гонка</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: radial-gradient(circle at 50% 20%, #232642 0%, #0d0f1f 100%);
+    color: #fff;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+    user-select: none;
+  }
+  h1 {
+    margin-bottom: 6px;
+    letter-spacing: 3px;
+    font-size: 30px;
+    text-shadow: 0 0 20px rgba(0,212,255,.5);
+  }
+  .screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+  .hidden { display: none !important; }
+  .coin-line { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .coin-line span { color: #ffd700; }
+  button {
+    padding: 13px 34px;
+    font-size: 19px;
+    border: none;
+    border-radius: 30px;
+    background: linear-gradient(135deg, #00d4ff, #0080ff);
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0,160,255,.5);
+    transition: transform .1s, box-shadow .2s;
+    width: 260px;
+  }
+  button:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,160,255,.7); }
+  button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  button.back { background: linear-gradient(135deg, #555, #333); box-shadow: none; }
+  button.orange { background: linear-gradient(135deg, #ff9800, #e65100); }
+
+  #hud {
+    display: flex;
+    gap: 22px;
+    font-size: 15px;
+    margin-bottom: 10px;
+    font-weight: 600;
+    padding: 8px 20px;
+    background: rgba(255,255,255,.08);
+    border-radius: 30px;
+    border: 1px solid rgba(255,255,255,.15);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  #hud span { color: #00d4ff; font-size: 18px; }
+  #hud .c span { color: #ffd700; }
+  #lives { color: #ff5b5b; letter-spacing: 2px; }
+  canvas {
+    border: 3px solid #00d4ff;
+    border-radius: 14px;
+    box-shadow: 0 0 40px rgba(0,212,255,.35), inset 0 0 80px rgba(0,0,0,.4);
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,.75);
+    border-radius: 14px;
+    gap: 18px;
+    backdrop-filter: blur(4px);
+  }
+  #overlay p { font-size: 28px; font-weight: 700; text-align: center; padding: 0 20px; text-shadow: 0 0 25px rgba(255,255,255,.4); }
+  #overlay .sub { font-size: 18px; opacity: .9; }
+  .wrap { position: relative; }
+  .hint { margin-top: 12px; opacity: .7; font-size: 14px; text-align: center; }
+  .bar-wrap {
+    width: 480px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .bar {
+    flex: 1;
+    height: 14px;
+    background: rgba(255,255,255,.1);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.2);
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #00d4ff, #39ff88);
+    border-radius: 8px;
+    transition: width .2s;
+  }
+  .dist { font-size: 14px; font-weight: 600; min-width: 100px; text-align: right; }
+  .dist span { color: #39ff88; }
+
+  /* Магазин */
+  #shop {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 16px;
+    padding: 22px;
+    width: 480px;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
+  #shop h2 { margin-bottom: 4px; letter-spacing: 1px; }
+  #shop .coins { margin: 6px 0 14px; font-size: 18px; font-weight: 700; }
+  #shop .coins span { color: #ffd700; }
+  .upgrade {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: rgba(0,0,0,.3);
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.1);
+  }
+  .upgrade .info { flex: 1; }
+  .upgrade .name { font-weight: 700; font-size: 16px; }
+  .upgrade .desc { font-size: 13px; opacity: .8; margin-top: 3px; }
+  .upgrade .lvl { font-size: 13px; color: #39ff88; margin-top: 3px; }
+  .upgrade button { width: 130px; padding: 9px 10px; font-size: 14px; }
+  .level-bar {
+    height: 6px; background: rgba(255,255,255,.15); border-radius: 4px;
+    margin-top: 6px; overflow: hidden; width: 100%;
+  }
+  .level-bar i {
+    display: block; height: 100%;
+    background: linear-gradient(90deg,#ffd700,#ff9800);
+  }
+  .panel { text-align: center; }
+  .panel .title { font-size: 40px; margin-bottom: 18px; text-shadow: 0 0 30px rgba(0,212,255,.6); }
+</style>
+</head>
+<body>
+  <h1>🏁 ГОНКА</h1>
+
+  <!-- ГЛАВНОЕ МЕНЮ -->
+  <div id="mainMenu" class="screen panel">
+    <div class="title">🏁 ГОНКА</div>
+    <div class="coin-line">Монеты: <span id="menuCoins">0</span> 🪙</div>
+    <button id="btnPlay">▶ ИГРАТЬ</button>
+    <button id="btnShop" class="orange">🛒 МАГАЗИН</button>
+  </div>
+
+  <!-- МАГАЗИН -->
+  <div id="shopScreen" class="screen hidden">
+    <div id="shop">
+      <h2>🛒 Магазин</h2>
+      <div class="coins">Монеты: <span id="shopCoins">0</span> 🪙</div>
+      <div id="upgrades"></div>
+      <button class="back" id="btnShopBack" style="width:100%; margin-top:6px;">← Назад</button>
+    </div>
+  </div>
+
+  <!-- ИГРА -->
+  <div id="gameScreen" class="screen hidden">
+    <div id="hud">
+      <div>Уровень: <span id="levelEl">1</span></div>
+      <div>Монеты: <span class="c"><span id="hudCoins">0</span>🪙</span></div>
+      <div>Жизни: <span id="lives">❤️❤️❤️</span></div>
+      <div>Дистанция: <span id="score">0</span> м</div>
+      <div>Скорость: <span id="speed">0</span></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar"><div id="prog" class="bar-fill"></div></div>
+      <div class="dist"><span id="dist">0</span> / <span id="goalEl">0</span> м</div>
+    </div>
+    <div class="wrap">
+      <canvas id="game" width="480" height="640"></canvas>
+      <div id="overlay" class="hidden">
+        <p id="overlay-text">Гонка</p>
+        <div class="sub" id="overlay-sub"></div>
+        <button id="restart">🔄 Ещё раз</button>
+        <button class="back" id="toMenu">🏠 В меню</button>
+      </div>
+    </div>
+    <div class="hint">← → или A/D — поворот · ↑ ↓ или W/S — газ/тормоз</div>
+  </div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// ---- Экраны ----
+const mainMenu = document.getElementById('mainMenu');
+const shopScreen = document.getElementById('shopScreen');
+const gameScreen = document.getElementById('gameScreen');
+const overlay = document.getElementById('overlay');
+const overlayText = document.getElementById('overlay-text');
+const overlaySub = document.getElementById('overlay-sub');
+const menuCoins = document.getElementById('menuCoins');
+const shopCoins = document.getElementById('shopCoins');
+const hudCoins = document.getElementById('hudCoins');
+const upgradesEl = document.getElementById('upgrades');
+
+const btnPlay = document.getElementById('btnPlay');
+const btnShop = document.getElementById('btnShop');
+const btnShopBack = document.getElementById('btnShopBack');
+const restartBtn = document.getElementById('restart');
+const toMenuBtn = document.getElementById('toMenu');
+
+const scoreEl = document.getElementById('score');
+const speedEl = document.getElementById('speed');
+const livesEl = document.getElementById('lives');
+const progEl = document.getElementById('prog');
+const distEl = document.getElementById('dist');
+const levelEl = document.getElementById('levelEl');
+const goalEl = document.getElementById('goalEl');
+
+// ---- Сохранения ----
+const SAVE = 'racingSaveV1';
+const defaultSave = { coins: 0, upgrades: { motor: 0, turbo: 0, armor: 0 } };
+let save = loadSave();
+function loadSave() {
+  try { return Object.assign({}, defaultSave, JSON.parse(localStorage.getItem(SAVE))); }
+  catch (e) { return { ...defaultSave }; }
+}
+function persist() { localStorage.setItem(SAVE, JSON.stringify(save)); }
+function upgradeLvl(k) { return save.upgrades[k] || 0; }
+
+// Экономика улучшений
+const UPGRADES = {
+  motor: { name: '⚙️ Двигатель', desc: 'Увеличивает макс. скорость', max: 10,
+           base: 100, inc: 60, apply: l => 8 + l * 0.6 },
+  turbo: { name: '🔥 Турбо', desc: 'Быстрее разгон', max: 8,
+           base: 80, inc: 50, apply: l => 0.25 + l * 0.03 },
+  armor: { name: '🛡️ Броня', desc: '+1 жизнь при старте', max: 3,
+           base: 150, inc: 120, apply: l => 3 + l }
+};
+function upgradePrice(key) {
+  const u = UPGRADES[key];
+  return u.base + upgradeLvl(key) * u.inc;
+}
+
+// Локации по уровням (циклически). Каждая задаёт цветовую схему окружения.
+const LOCATIONS = [
+  { name: 'Город',        skyTop:   ['#8ec9f0', '#2e3a66'], skyBot: ['#7fb069', '#1c2240'], even: ['#ff9e6d','#1a1f3d'], eveBot:['#5a3a66','#0e1126'], road1:['#8a8f9e','#3c415e'], road2:['#6d7282','#2b3049'], isCity:true },
+  { name: 'Пустыня',      skyTop:   ['#f6d9a0', '#4a3a2a'], skyBot: ['#e8b960', '#33281a'], even: ['#f2c078','#33281a'], eveBot:['#c4773f','#1a1008'], road1:['#c2a878','#6b5636'], road2:['#a88858','#4d3e26'], isCity:false },
+  { name: 'Лес',          skyTop:   ['#a8e6a0', '#2a4a2a'], skyBot: ['#6fbf5f', '#1c2c1c'], even: ['#ffb266','#223322'], eveBot:['#59424c','#0f1a10'], road1:['#778066','#3a4036'], road2:['#5f6652','#2a2f24'], isCity:false },
+  { name: 'Зима',         skyTop:   ['#d8f0ff', '#3a4a5a'], skyBot: ['#c2dfeb', '#26333f'], even: ['#ffcf8a','#3a4a5a'], eveBot:['#7a8aa0','#1c2730'], road1:['#c8d0da','#53606c'], road2:['#a8b2c0','#3d4854'], isCity:false },
+  { name: 'Неоновый город', skyTop: ['#8a4fd0', '#1d0f33'], skyBot: ['#5a2a90', '#0f0720'], even: ['#e05bd0','#1d0f33'], eveBot:['#7a2fd0','#0a0515'], road1:['#5a4a7a','#2a2240'], road2:['#42345c','#1c1830'], isCity:true, neon:true },
+  { name: 'Закат',        skyTop:   ['#ff9a7a', '#4a2a5a'], skyBot: ['#e05b4a', '#2a1a3a'], even: ['#ff7a5a','#2a1a3a'], eveBot:['#b04a6a','#150a20'], road1:['#8a5a6a','#3c2836'], road2:['#6d4552','#281a26'], isCity:false }
+];
+function locationName(level) {
+  return LOCATIONS[(level - 1) % LOCATIONS.length];
+}
+// Текущий номер уровня-локации, вычисляется из пройденной дистанции
+function levelNow() {
+  return Math.min(TOTAL_LEVELS, Math.floor(score / DIST_PER_LOCATION) + 1);
+}
+
+// Трасса
+const road = { x: 60, w: 360, lineX: W/2 };
+const laneCount = 4;
+const laneW = road.w / laneCount;
+
+// Машинка игрока (характеристики из прокачки)
+function buildCar() {
+  return {
+    w: 42, h: 76,
+    lane: 1,
+    y: H - 120,
+    speed: 0,
+    maxSpeed: UPGRADES.motor.apply(upgradeLvl('motor')),
+    accel: UPGRADES.turbo.apply(upgradeLvl('turbo')),
+    brake: UPGRADES.armor.apply(upgradeLvl('armor')) // placeholder, lives отдельно
+  };
+}
+let car = buildCar();
+
+let obstacles = [];
+let score = 0;      // пройденная дистанция в метрах (в рамках уровня)
+let maxLives = UPGRADES.armor.apply(upgradeLvl('armor'));
+let lives = maxLives;
+let runEarned = 0;  // монет, заработанных за текущий заезд
+let running = false;
+let finished = false;
+let spawnTimer = 0;
+let frame = 0;
+let crashFlash = 0;
+let invincible = 0; // кадры защиты после удара
+let levelNotice = 0;    // кадры показа заголовка новой локации
+let nextLocationName = '';
+let thisRunLoc = 1;     // локация на старте текущего заезда
+
+// Система дистанции: всего 100 000 м (100 км).
+// Уровень-локация вычисляется из пройденной дистанции каждые 16 666 м.
+const GOAL = 100000;          // общая цель, метров
+const DIST_PER_LOCATION = 16666; // метров на смену локации
+const TOTAL_LEVELS = 6;
+function totalGoal() { return GOAL; }
+function currentLocation() {
+  return LOCATIONS[Math.min(TOTAL_LEVELS - 1, levelNow() - 1) % LOCATIONS.length];
+}
+function levelGoal() { return GOAL; }
+
+// Цикл времени суток
+let dayTime = 0;
+const DAY_DURATION = 9000;
+
+const keys = { left: false, right: false, up: false, down: false };
+
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  // стрелки и WASD (с русской раскладкой)
+  if (e.key === 'ArrowLeft'  || k === 'a' || k === 'ф') { keys.left = true;  e.preventDefault(); }
+  if (e.key === 'ArrowRight' || k === 'd' || k === 'в') { keys.right = true; e.preventDefault(); }
+  if (e.key === 'ArrowUp'    || k === 'w' || k === 'ц') { keys.up = true;    e.preventDefault(); }
+  if (e.key === 'ArrowDown'  || k === 's' || k === 'ы') { keys.down = true;  e.preventDefault(); }
+});
+document.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'ArrowLeft'  || k === 'a' || k === 'ф') keys.left = false;
+  if (e.key === 'ArrowRight' || k === 'd' || k === 'в') keys.right = false;
+  if (e.key === 'ArrowUp'    || k === 'w' || k === 'ц') keys.up = false;
+  if (e.key === 'ArrowDown'  || k === 's' || k === 'ы') keys.down = false;
+});
+
+function refreshCoinUI() {
+  menuCoins.textContent = save.coins;
+  shopCoins.textContent = save.coins;
+  hudCoins.textContent = save.coins;
+}
+
+function reset() {
+  obstacles = [];
+  score = 0;
+  runEarned = 0;
+  levelNotice = 0;
+  nextLocationName = '';
+  thisRunLoc = 1;
+  maxLives = UPGRADES.armor.apply(upgradeLvl('armor'));
+  car = buildCar();
+  lives = maxLives;
+  finished = false;
+  car.lane = 1;
+  car.speed = 0;
+  spawnTimer = 30;
+  frame = 0;
+  invincible = 0;
+  updateHud();
+}
+
+function updateHud() {
+  levelEl.textContent = levelNow();
+  goalEl.textContent = totalGoal();
+  scoreEl.textContent = Math.floor(score);
+  speedEl.textContent = Math.floor(car.speed * 10);
+  livesEl.textContent = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, maxLives - lives));
+  const g = totalGoal();
+  const d = Math.min(g, Math.floor(score));
+  distEl.textContent = d;
+  progEl.style.width = (score / g * 100) + '%';
+  refreshCoinUI();
+}
+
+function spawnObstacle() {
+  let lane = Math.floor(Math.random() * laneCount);
+  if (lane === car.lane && Math.random() < 0.6) {
+    lane = (lane + 1 + Math.floor(Math.random() * (laneCount - 1))) % laneCount;
+  }
+  const type = Math.random() < 0.8 ? 'car' : 'block';
+  obstacles.push({ lane, y: -80, h: type === 'car' ? 76 : 60, w: type === 'car' ? 42 : 40, type });
+}
+
+// Яркость по времени суток
+function daylight() {
+  return 0.5 + 0.5 * Math.cos(dayTime / DAY_DURATION * Math.PI * 2);
+}
+function lerp(a, b, t) { return a + (b - a) * t; }
+function mixByLight(dayC, nightC) { return mixColors(dayC, nightC, daylight()); }
+function mixColors(c1, c2, t) {
+  const p1 = hexToRgb(c1), p2 = hexToRgb(c2);
+  return `rgb(${Math.round(lerp(p1[0],p2[0],t))},${Math.round(lerp(p1[1],p2[1],t))},${Math.round(lerp(p1[2],p2[2],t))})`;
+}
+function hexToRgb(hex) {
+  let c = hex.replace('#','');
+  if (c.length === 3) c = c.split('').map(ch => ch+ch).join('');
+  const n = parseInt(c, 16);
+  return [(n>>16)&0xff, (n>>8)&0xff, n&0xff];
+}
+
+function drawRoad() {
+  const day = daylight();
+  const night = 1 - day;
+  const loc = LOCATIONS[Math.min(TOTAL_LEVELS - 1, levelNow() - 1) % LOCATIONS.length];
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+  if (day > 0.6) {
+    skyGrad.addColorStop(0, mixColors(loc.skyTop[0], loc.skyTop[1], (1-day)*2));
+    skyGrad.addColorStop(1, mixColors(loc.skyBot[0], loc.skyBot[1], (1-day)*2));
+  } else {
+    const evening = day > 0.25 ? Math.min(1, (day-0.25)/0.35) : 0;
+    skyGrad.addColorStop(0, mixColors(loc.even[0], loc.even[1], evening));
+    skyGrad.addColorStop(1, mixColors(loc.eveBot[0], loc.eveBot[1], evening));
+  }
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (night > 0.15) {
+    ctx.save();
+    ctx.globalAlpha = night;
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 60; i++) {
+      const sx = (i * 73.7 + 41) % W;
+      const sy = (i * 137.3 + 17) % H;
+      ball(sx, sy, i % 4 === 0 ? 2 : 1.2);
+    }
+    ctx.restore();
+  }
+
+  // декорации локации по обочинам (за асфальтом, перед небом)
+  drawScenery(loc, day, night);
+
+  const horizon = H * 0.55;
+  const angle = (dayTime / DAY_DURATION) * Math.PI * 2;
+  const hx = lerp(30, W - 30, 0.5 + 0.5 * Math.cos(angle));
+  const hy = lerp(horizon, 50, Math.sin(angle));
+  if (hy < horizon) {
+    ctx.save();
+    ctx.shadowColor = day > 0.5 ? '#fff8a0' : '#e8ecff';
+    ctx.shadowBlur = 40;
+    ctx.fillStyle = day > 0.5 ? '#fff6c9' : '#eef0ff';
+    ball(hx, hy, day > 0.5 ? 22 : 16);
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.fillStyle = '#00d4ff';
+  ctx.globalAlpha = 0.12 + night * 0.35;
+  ctx.fillRect(0, 0, 10, H); ctx.fillRect(W - 10, 0, 10, H);
+  ctx.restore();
+
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, mixColors(loc.road1[0], loc.road1[1], night));
+  g.addColorStop(1, mixColors(loc.road2[0], loc.road2[1], night));
+  ctx.fillStyle = g;
+  ctx.fillRect(road.x, 0, road.w, H);
+
+  ctx.fillStyle = day > 0.2 ? '#ffffff' : '#cfd4ff';
+  ctx.shadowColor = '#00d4ff';
+  ctx.shadowBlur = night > 0.3 ? 8 : 0;
+  for (let i = 0; i < 8; i++) {
+    const y = ((i * 90 + frame * car.speed * 2) % H);
+    ctx.fillRect(road.x + road.w/2 - 4, y, 8, 48);
+  }
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = `rgba(0,212,255,${0.10 + night * 0.25})`;
+  for (let l = 1; l < laneCount; l++) {
+    ctx.fillRect(road.x + laneW * l - 2, 0, 4, H);
+  }
+  ctx.fillStyle = night > 0.4 ? '#00d4ff' : '#e8e8ea';
+  ctx.fillRect(road.x - 15, 0, 15, H);
+  ctx.fillRect(road.x + road.w, 0, 15, H);
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ctx.fillRect(road.x - 15, 0, 3, H);
+  ctx.fillRect(road.x + road.w + 12, 0, 3, H);
+}
+
+// Декорации по обочинам: здания (город), деревья (лес), дюны (пустыня),
+// снег/ёлки (зима), неоновые вывески (неоновый город), закатные холмы
+// Боковые зоны: слева x∈[4,44], справа x∈[436,476]; дорога от 45 до 435.
+function drawScenery(loc, day, night) {
+  // вертикальный сдвиг для "движения" декораций вниз
+  const off = (frame * car.speed * 3) % 320;
+  ctx.save();
+
+  if (loc.isCity) {
+    // силуэт города: фоновые блоки и окна
+    ctx.fillStyle = night > 0.4 ? mixColors('#3a3a5a', '#1a1a2a', night) : mixColors('#b0b8c8', '#3a3a5a', night);
+    for (let row = 0; row < 4; row++) {
+      const y = ((row * 180 + off) % (H + 200)) - 100;
+      for (const bx of [8, 44]) {
+        const hh = 100 + ((row * 53 + bx) % 70);
+        // блоки зданий
+        ctx.fillStyle = night > 0.4 ? mixColors('#2c2c44', '#14141f', night) : mixColors('#a8b0be', '#2c2c44', night);
+        ctx.fillRect(bx, y, 36, hh);
+        ctx.fillRect(bx - 40, y + 30, 36, hh - 30);
+        // окна
+        if (loc.neon || night > 0.4) {
+          ctx.fillStyle = loc.neon ? (row % 2 ? '#ff5bd0' : '#00d4ff') : '#ffe28a';
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < 2; c++) {
+              if ((r + c + row) % 2 === 0) ctx.fillRect(bx + 6 + c * 14, y + 10 + r * 20, 8, 10);
+            }
+          }
+        }
+        // антенны
+        ctx.fillStyle = night > 0.4 ? '#2a2a3a' : '#767e8a';
+        ctx.fillRect(bx + 18, y - 8, 2, 10);
+      }
+    }
+  } else if (loc.name === 'Лес') {
+    const startX = 6, gapX = 32;
+    for (let row = 0; row < 3; row++) {
+      const y = ((row * 210 + off) % (H + 180)) - 90;
+      // ёлки по левому и правому краю
+      for (const side of [-1, 1]) {
+        const base = side === -1 ? 12 : road.x + road.w + 12; // 12 или 432
+        for (let i = 0; i < 2; i++) {
+          const bx = base + (side === -1 ? -i * 18 : i * 18);
+          const by = y + i * 40;
+          ctx.fillStyle = night > 0.4 ? mixColors('#2c5a2e', '#081508', night) : (i % 2 ? '#3f8a3f' : '#4a9a4a');
+          ball(bx, by, 16);
+          ball(bx, by - 16, 11);
+          ball(bx, by + 12, 10);
+          ctx.fillStyle = '#8a5a3a';
+          ctx.fillRect(bx - 3, by + 14, 6, 10);
+        }
+      }
+    }
+  } else if (loc.name === 'Пустыня') {
+    ctx.fillStyle = night > 0.4 ? mixColors('#c9a054', '#3a2c12', night) : mixColors('#e8c078', '#c9a054', night);
+    for (let row = 0; row < 3; row++) {
+      const y = ((row * 200 + off) % (H + 160)) - 80;
+      // дюны по бокам
+      ctx.beginPath();
+      ctx.arc(20, y, 60, 0, Math.PI, true); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(road.x + road.w + 20, y, 60, 0, Math.PI, true); ctx.fill();
+      // кактусы
+      ctx.fillStyle = night > 0.4 ? '#1f4a1f' : '#3f7a3f';
+      for (const bx of [8, road.x + road.w + 8]) {
+        ctx.fillRect(bx, y - 14, 6, 30);
+        ctx.fillRect(bx - 10, y - 14, 12, 4);
+        ctx.fillRect(bx - 10, y - 4, 12, 4);
+        ctx.fillRect(bx + 8, y - 12, 12, 4);
+      }
+    }
+  } else if (loc.name === 'Зима') {
+    ctx.fillStyle = night > 0.4 ? mixColors('#b8c6d4', '#3a4a5a', night) : '#eef4fa';
+    for (let row = 0; row < 3; row++) {
+      const y = ((row * 200 + off) % (H + 160)) - 80;
+      ctx.beginPath();
+      ctx.arc(18, y, 55, 0, Math.PI, true); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(road.x + road.w + 18, y, 55, 0, Math.PI, true); ctx.fill();
+      // ёлки со снегом
+      ctx.fillStyle = night > 0.4 ? '#1f3f1f' : '#3f6a3f';
+      for (const bx of [8, road.x + road.w + 8]) {
+        ball(bx, y - 18, 12); ball(bx, y - 34, 8);
+        ctx.fillStyle = '#fff'; ball(bx, y - 34, 4);
+        ctx.fillStyle = night > 0.4 ? '#1f3d1f' : '#3f6a3f';
+      }
+    }
+  } else if (loc.name === 'Закат') {
+    ctx.fillStyle = night > 0.4 ? '#2a1030' : '#8a3a4a';
+    for (let row = 0; row < 2; row++) {
+      const y = ((row * 260 + off) % (H + 140)) - 70;
+      // холмы-силуэты по бокам
+      ctx.beginPath();
+      ctx.moveTo(0, y+90); ctx.quadraticCurveTo(20, y, 46, y+90); ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(road.x+road.w, y+90); ctx.quadraticCurveTo(road.x+road.w+26, y, W, y+90); ctx.closePath(); ctx.fill();
+      // деревья
+      ctx.fillStyle = night > 0.4 ? '#150a18' : '#4a1a2a';
+      for (const bx of [10, road.x + road.w + 10]) {
+        ctx.fillRect(bx - 3, y + 30, 6, 26);
+        ball(bx, y + 22, 12);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawCar(x, y, w, h, color, main) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  if (main && invincible > 0 && Math.floor(invincible/3) % 2 === 0) {
+    ctx.globalAlpha = 0.35; // мигание при защите
+  }
+
+  ctx.fillStyle = 'rgba(0,0,0,.4)';
+  ball(0, h/2 - 2, w/2 + 4);
+
+  const kw = w * 0.24, kh = h * 0.22;
+  ctx.fillStyle = '#111';
+  roundRect(-w/2 - 3, -h/2 + kh*0.6, kw, kh, 3);
+  roundRect(w/2 - kw + 3, -h/2 + kh*0.6, kw, kh, 3);
+  roundRect(-w/2 - 3, h/2 - kh*1.6, kw, kh, 3);
+  roundRect(w/2 - kw + 3, h/2 - kh*1.6, kw, kh, 3);
+
+  const grad = ctx.createLinearGradient(0, -h/2, 0, h/2);
+  grad.addColorStop(0, lighten(color, 40));
+  grad.addColorStop(0.5, color);
+  grad.addColorStop(1, darken(color, 30));
+  ctx.fillStyle = grad;
+  roundRect(-w/2, -h/2, w, h, 12);
+
+  const glass = ctx.createLinearGradient(0, 0, 0, h/2);
+  if (main) { glass.addColorStop(0, '#7fd8ff'); glass.addColorStop(1, '#2b8cc4'); }
+  ctx.fillStyle = main ? glass : 'rgba(0,0,0,.4)';
+  roundRect(-w/2 + 8, -h/5, w - 16, h*0.45, 8);
+
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  roundRect(-w/2 + 8, -h/2 + 6, w - 16, h*0.12, 6);
+
+  ctx.fillStyle = darken(color, 20);
+  roundRect(-w/2 + 4, h/2 - 8, w - 8, 6, 3);
+
+  ctx.save();
+  if (main) {
+    ctx.fillStyle = 'rgba(255,242,0,.12)';
+    ctx.beginPath();
+    ctx.moveTo(-w/2+2, -h/2+4); ctx.lineTo(w-6, -h/2-90); ctx.lineTo(-w+10, -h/2-90); ctx.closePath();
+    ctx.fill();
+    ctx.shadowColor = '#fff200'; ctx.shadowBlur = 12; ctx.fillStyle = '#fff200';
+    ball(-w/2 + 2, -h/2 + 4, 3.5); ball(w/2 - 2, -h/2 + 4, 3.5);
+    ctx.shadowBlur = 0;
+  } else {
+    ctx.fillStyle = '#ff2d2d';
+    ball(-w/2 + 2, h/2 - 6, 4); ball(w/2 - 2, h/2 - 6, 4);
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+function lighten(hex, amt) {
+  let c = hex.replace('#',''); if (c.length===3) c=c.split('').map(ch=>ch+ch).join('');
+  const n = parseInt(c,16);
+  return `rgb(${Math.min(255,(n>>16)+amt)},${Math.min(255,((n>>8)&0xff)+amt)},${Math.min(255,(n&0xff)+amt)})`;
+}
+function darken(hex, amt) {
+  let c = hex.replace('#',''); if (c.length===3) c=c.split('').map(ch=>ch+ch).join('');
+  const n = parseInt(c,16);
+  return `rgb(${Math.max(0,(n>>16)-amt)},${Math.max(0,((n>>8)&0xff)-amt)},${Math.max(0,(n&0xff)-amt)})`;
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.fill();
+}
+function ball(x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.fill();
+}
+
+const gameLoop = () => {
+  if (!running) return;
+  frame++;
+  dayTime = (dayTime + 1) % DAY_DURATION;
+  if (invincible > 0) invincible--;
+  updateHud();
+
+  if (keys.left)  car.lane = Math.max(0, car.lane - 0.08);
+  if (keys.right) car.lane = Math.min(laneCount - 1, car.lane + 0.08);
+  if (keys.up)    car.speed = Math.min(car.maxSpeed, car.speed + car.accel);
+  if (keys.down)  car.speed = Math.max(2, car.speed - car.brake);
+  if (!keys.up && !keys.down) car.speed = Math.max(2, car.speed - 0.05);
+
+  const carX = road.x + laneW * (car.lane + 0.5);
+
+  // дистанция = счёт
+  score += car.speed * 2.5;
+  // монеты за заезд: копим
+  runEarned = Math.floor(score / 100);
+
+  spawnTimer -= car.speed;
+  if (spawnTimer <= 0) {
+    // с ростом уровня препятствия появляются чаще
+    const lvl = levelNow();
+    const spawnChance = Math.min(0.95, 0.7 + lvl * 0.04);
+    if (Math.random() < spawnChance) spawnObstacle();
+    spawnTimer = Math.max(45, 120 + Math.random() * 90 - lvl * 8);
+  }
+
+  const carRect = { x: carX - car.w/2, y: car.y - car.h/2, w: car.w, h: car.h };
+  let crashed = false;
+  let crashIdx = -1;
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    o.y += car.speed;
+    const oX = road.x + laneW * (o.lane + 0.5);
+    const oRect = { x: oX - o.w/2, y: o.y - o.h/2, w: o.w, h: o.h };
+    if (invincible === 0 && collide(carRect, oRect) && !o.passed) {
+      crashed = true; crashIdx = i; break;
+    }
+    if (o.y > H + 80) { obstacles.splice(i, 1); continue; }
+    if (!o.passed && o.y > car.y) o.passed = true;
+  }
+
+  if (crashed) {
+    if (crashIdx >= 0) obstacles.splice(crashIdx, 1);
+    lives -= 1;
+    invincible = 90; // ~1.5 сек защиты
+    updateHud();
+    if (lives <= 0) { finishRun(false); return; }
+    crashFlash = 10;
+  }
+
+  // смена локации при прохождении очередного отрезка
+  if (score >= totalGoal()) {
+    finished = true;
+    finishRun(true, true); // финальная победа на 100 км
+    return;
+  } else if (levelNow() > thisRunLoc) {
+    advanceLocation(); // не прерывает цикл
+  }
+
+  drawRoad();
+
+  // заголовок новой локации
+  if (levelNotice > 0) {
+    levelNotice--;
+    ctx.save();
+    ctx.font = 'bold 34px system-ui';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#fff200';
+    ctx.globalAlpha = Math.min(1, levelNotice / 30);
+    ctx.fillText('🛤️ ' + nextLocationName, W/2, H/2 - 60);
+    ctx.restore();
+  }
+
+  if (crashFlash > 0) {
+    crashFlash--;
+    ctx.fillStyle = `rgba(255,0,0,${0.15 + crashFlash * 0.01})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  const sp = car.speed / car.maxSpeed;
+  if (sp > 0.25) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,212,255,.25)';
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = sp;
+    const off = (frame * 15) % 60;
+    for (let i = 0; i < 8; i++) {
+      const y = (i * 60 + off);
+      ctx.beginPath(); ctx.moveTo(6, y); ctx.lineTo(6, y-30); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(W-6, y); ctx.lineTo(W-6, y-30); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  for (const o of obstacles) {
+    const oX = road.x + laneW * (o.lane + 0.5);
+    drawCar(oX, o.y, o.w, o.h, o.type === 'car' ? '#f44336' : '#ff9800');
+  }
+  drawCar(carX, car.y, car.w, car.h, '#00e676', true);
+
+  requestAnimationFrame(gameLoop);
+};
+
+function collide(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x &&
+         a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// Завершение заезда: начисляем монеты
+function finishRun(won, finalWin) {
+  running = false;
+  // начисление монет за дистанцию
+  let gained = Math.floor(score / 100);
+  if (won) gained += 200; // бонус за победу
+  save.coins += gained;
+  persist();
+  refreshCoinUI();
+
+  overlaySub.textContent = 'Заработано: ' + gained + ' 🪙 · Всего: ' + save.coins + ' 🪙';
+
+  if (finalWin) {
+    overlayText.textContent = '🏆 ПОБЕДА! Вы проехали все 100 км! (' + Math.floor(score) + ' м)';
+  } else if (won) {
+    overlayText.textContent = '🏁 ФИНИШ! Вы доехали ' + Math.floor(score) + ' м до финиша';
+  } else {
+    overlayText.textContent = '💥 ВЫ ПРОИГРАЛИ! ' + currentLocation().name + ' · Проехали ' + Math.floor(score) + ' м из 100 000';
+  }
+  overlay.classList.remove('hidden');
+}
+
+// Переход в новую локацию: дистанция накапливается дальше, локация/сложность меняются
+function advanceLocation() {
+  thisRunLoc = levelNow();
+  finished = false;
+  // бонус за смену локации
+  const bonus = 50;
+  save.coins += bonus;
+  persist();
+  refreshCoinUI();
+  updateHud();
+  // короткое сообщение о новой локации
+  const locName = currentLocation().name;
+  levelNotice = 120; // кадров показать заголовок
+  nextLocationName = locName;
+  spawnTimer = 30;
+}
+
+// ---- Магазин ----
+function renderShop() {
+  refreshCoinUI();
+  upgradesEl.innerHTML = '';
+  for (const key of Object.keys(UPGRADES)) {
+    const u = UPGRADES[key];
+    const lvl = upgradeLvl(key);
+    const maxed = lvl >= u.max;
+    const price = upgradePrice(key);
+    const bar = document.createElement('div');
+    bar.className = 'level-bar';
+    bar.innerHTML = '<i style="width:' + (lvl/u.max*100) + '%"></i>';
+    const btn = document.createElement('button');
+    btn.textContent = maxed ? 'МАКС' : price + ' 🪙';
+    btn.disabled = maxed || save.coins < price;
+    btn.addEventListener('click', () => {
+      if (save.coins < price) return;
+      save.coins -= price;
+      save.upgrades[key]++;
+      persist();
+      refreshCoinUI();
+      renderShop();
+    });
+
+    const name = document.createElement('div');
+    name.className = 'name'; name.textContent = u.name;
+    const desc = document.createElement('div');
+    desc.className = 'desc'; desc.textContent = u.desc;
+    const lvlTxt = document.createElement('div');
+    lvlTxt.className = 'lvl';
+    lvlTxt.textContent = 'Уровень ' + lvl + ' / ' + u.max;
+    if (key === 'motor') lvlTxt.textContent += ' · Скорость: ' + UPGRADES.motor.apply(lvl).toFixed(1);
+    if (key === 'turbo') lvlTxt.textContent += ' · Разгон: ' + UPGRADES.turbo.apply(lvl).toFixed(2);
+    if (key === 'armor') lvlTxt.textContent += ' · Жизни: ' + UPGRADES.armor.apply(lvl);
+
+    const info = document.createElement('div');
+    info.className = 'info';
+    info.appendChild(name); info.appendChild(desc); info.appendChild(lvlTxt); info.appendChild(bar);
+
+    const row = document.createElement('div');
+    row.className = 'upgrade';
+    row.appendChild(info); row.appendChild(btn);
+    upgradesEl.appendChild(row);
+  }
+}
+
+// ---- Навигация ----
+function showMenu() {
+  mainMenu.classList.remove('hidden');
+  shopScreen.classList.add('hidden');
+  gameScreen.classList.add('hidden');
+  overlay.classList.add('hidden');
+  refreshCoinUI();
+}
+function showShop() {
+  renderShop();
+  shopScreen.classList.remove('hidden');
+  mainMenu.classList.add('hidden');
+  gameScreen.classList.add('hidden');
+}
+function startGame() {
+  mainMenu.classList.add('hidden');
+  shopScreen.classList.add('hidden');
+  gameScreen.classList.remove('hidden');
+  overlay.classList.add('hidden');
+  reset();
+  running = true;
+  requestAnimationFrame(gameLoop);
+}
+
+btnPlay.addEventListener('click', startGame);
+btnShop.addEventListener('click', showShop);
+btnShopBack.addEventListener('click', showMenu);
+restartBtn.addEventListener('click', startGame);
+toMenuBtn.addEventListener('click', showMenu);
+
+// ---- Стартовая отрисовка фона меню ----
+function drawMenuBg() {
+  gameScreen.classList.remove('hidden'); // временно показываем canvas
+  drawRoad();
+  drawCar(road.x + laneW * 1.5, car.y, car.w, car.h, '#00e676', true);
+  gameScreen.classList.add('hidden');
+  mainMenu.classList.remove('hidden');
+}
+drawMenuBg();
+showMenu();
+</script>
+</body>
+</html>
